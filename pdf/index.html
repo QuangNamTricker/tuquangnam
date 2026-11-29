@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trình xem tài liệu</title>
+
+<!-- pdf.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<!-- mammoth.js (docx -> html) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    background: #f4f6f9;
+    color: #222;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, #4b6cb7, #182848);
+    color: #fff;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { font-size: 20px; font-weight: 600; }
+  .upload-btn {
+    background: #fff;
+    color: #182848;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .upload-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  input[type="file"] { display: none; }
+
+  main { padding: 24px; max-width: 1100px; margin: 0 auto; }
+
+  #dropZone {
+    border: 2px dashed #b6c3d8;
+    border-radius: 14px;
+    padding: 30px;
+    text-align: center;
+    color: #6a7a92;
+    background: #fff;
+    margin-bottom: 20px;
+    transition: background .2s, border-color .2s;
+  }
+  #dropZone.dragover { background: #e8f0ff; border-color: #4b6cb7; }
+
+  #fileInfo {
+    display: none;
+    margin-bottom: 14px;
+    font-size: 14px;
+    color: #555;
+    background: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  #fileInfo strong { color: #182848; }
+
+  #viewer {
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    min-height: 300px;
+    box-shadow: 0 2px 12px rgba(0,0,0,.08);
+    overflow-x: auto;
+  }
+  #viewer .empty {
+    text-align: center;
+    color: #9aa8bd;
+    padding: 60px 20px;
+    font-size: 15px;
+  }
+
+  /* PDF canvas */
+  .pdf-page {
+    display: block;
+    margin: 0 auto 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+
+  /* DOCX html */
+  .docx-content { line-height: 1.65; font-size: 16px; }
+  .docx-content h1, .docx-content h2, .docx-content h3 { margin: 18px 0 10px; }
+  .docx-content p { margin: 10px 0; }
+  .docx-content table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  .docx-content td, .docx-content th { border: 1px solid #ccc; padding: 6px 10px; }
+  .docx-content img { max-width: 100%; height: auto; }
+
+  .text-content {
+    white-space: pre-wrap;
+    font-family: "Courier New", monospace;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .img-content { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; }
+
+  .loading { text-align: center; color: #4b6cb7; padding: 40px; font-size: 15px; }
+  .error { color: #c0392b; background: #fdecea; padding: 14px; border-radius: 8px; }
+  .download-note { text-align: center; padding: 30px; }
+  .download-note a {
+    display: inline-block;
+    margin-top: 12px;
+    background: #4b6cb7;
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📄 Trình xem tài liệu</h1>
+  <label class="upload-btn">
+    Chọn file
+    <input type="file" id="fileInput"
+           accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg,.gif,.webp,.svg">
+  </label>
+</header>
+
+<main>
+  <div id="dropZone">
+    Kéo &amp; thả file vào đây, hoặc bấm <b>Chọn file</b>.<br>
+    <small>Hỗ trợ: PDF, DOCX, TXT, PNG, JPG, GIF, WEBP, SVG</small>
+  </div>
+
+  <div id="fileInfo"></div>
+
+  <div id="viewer">
+    <div class="empty">Chưa có tài liệu nào được tải lên.</div>
+  </div>
+</main>
+
+<script>
+/* ========== Cấu hình pdf.js worker ========== */
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ========== DOM ========== */
+const fileInput = document.getElementById('fileInput');
+const dropZone  = document.getElementById('dropZone');
+const viewer    = document.getElementById('viewer');
+const fileInfo  = document.getElementById('fileInfo');
+
+/* ========== Sự kiện chọn file / kéo thả ========== */
+fileInput.addEventListener('change', e => {
+  if (e.target.files.length) handleFile(e.target.files[0]);
+});
+
+['dragenter','dragover'].forEach(ev =>
+  dropZone.addEventListener(ev, e => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  })
+);
+['dragleave','drop'].forEach(ev =>
+  dropZone.addEventListener(ev, e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+  })
+);
+dropZone.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+/* ========== Hàm chính ========== */
+async function handleFile(file) {
+  showInfo(file);
+  viewer.innerHTML = '<div class="loading">⏳ Đang xử lý tài liệu...</div>';
+
+  const name = file.name.toLowerCase();
+  const ext  = name.split('.').pop();
+
+  try {
+    if (ext === 'pdf') {
+      await renderPDF(file);
+    } else if (ext === 'docx') {
+      await renderDOCX(file);
+    } else if (ext === 'doc') {
+      renderUnsupported(file, 'Định dạng .doc (Word cũ) không xem trực tiếp được. Vui lòng tải về.');
+    } else if (ext === 'txt') {
+      await renderTXT(file);
+    } else if (['png','jpg','jpeg','gif','webp','svg'].includes(ext)) {
+      renderImage(file);
+    } else {
+      renderUnsupported(file, 'Định dạng chưa được hỗ trợ xem trực tiếp.');
+    }
+  } catch (err) {
+    console.error(err);
+    viewer.innerHTML = `<div class="error">❌ Lỗi: ${err.message || err}</div>`;
+  }
+}
+
+/* ========== Hiển thị thông tin file ========== */
+function showInfo(file) {
+  fileInfo.style.display = 'block';
+  fileInfo.innerHTML =
+    `📎 <strong>${escapeHtml(file.name)}</strong> — ${formatSize(file.size)}`;
+}
+
+/* ========== PDF ========== */
+async function renderPDF(file) {
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+
+  viewer.innerHTML = '';
+  const scale = 1.5;
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale });
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'pdf-page';
+    const ctx = canvas.getContext('2d');
+    canvas.width  = viewport.width;
+    canvas.height = viewport.height;
+
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    viewer.appendChild(canvas);
+  }
+}
+
+/* ========== DOCX ========== */
+async function renderDOCX(file) {
+  const buf = await file.arrayBuffer();
+  const result = await mammoth.convertToHtml({ arrayBuffer: buf });
+
+  viewer.innerHTML = `<div class="docx-content">${result.value}</div>`;
+  if (result.messages.length) {
+    console.warn('Mammoth messages:', result.messages);
+  }
+}
+
+/* ========== TXT ========== */
+async function renderTXT(file) {
+  const text = await file.text();
+  viewer.innerHTML = `<pre class="text-content">${escapeHtml(text)}</pre>`;
+}
+
+/* ========== Ảnh ========== */
+function renderImage(file) {
+  const url = URL.createObjectURL(file);
+  viewer.innerHTML = `<img class="img-content" src="${url}" alt="Ảnh">`;
+}
+
+/* ========== Định dạng không hỗ trợ ========== */
+function renderUnsupported(file, message) {
+  const url = URL.createObjectURL(file);
+  viewer.innerHTML = `
+    <div class="download-note">
+      <p>${message}</p>
+      <a href="${url}" download="${escapeHtml(file.name)}">⬇ Tải file về</a>
+    </div>`;
+}
+
+/* ========== Tiện ích ========== */
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+</script>
+</body>
+</html>
