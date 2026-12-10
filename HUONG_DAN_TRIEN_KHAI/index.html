@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hướng Dẫn Triển Khai Locket Gold NoDNS Trên AWS VPS</title>
+<style>
+  :root {
+    --gold: #f59e0b;
+    --gold-light: #fde68a;
+    --bg: #0b0f14;
+    --panel: #111827;
+    --border: #1f2937;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --green: #10b981;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --code-bg: #0f172a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    padding: 30px 16px 80px;
+  }
+  .container { max-width: 980px; margin: 0 auto; }
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+    padding: 30px 20px;
+    background: linear-gradient(135deg, rgba(245,158,11,.12), rgba(245,158,11,.02));
+    border: 1px solid var(--border);
+    border-radius: 20px;
+  }
+  header h1 {
+    font-size: 28px;
+    background: linear-gradient(135deg, #ffd700, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 10px;
+  }
+  header p { color: var(--muted); font-size: 15px; }
+  .warn {
+    background: rgba(239,68,68,.1);
+    border-left: 4px solid var(--red);
+    padding: 14px 18px;
+    border-radius: 8px;
+    margin: 20px 0;
+    color: #fca5a5;
+    font-size: 14px;
+  }
+  .note {
+    background: rgba(59,130,246,.1);
+    border-left: 4px solid var(--blue);
+    padding: 14px 18px;
+    border-radius: 8px;
+    margin: 20px 0;
+    color: #93c5fd;
+    font-size: 14px;
+  }
+  .ok {
+    background: rgba(16,185,129,.1);
+    border-left: 4px solid var(--green);
+    padding: 14px 18px;
+    border-radius: 8px;
+    margin: 20px 0;
+    color: #6ee7b7;
+    font-size: 14px;
+  }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 26px 24px;
+    margin-bottom: 24px;
+  }
+  section h2 {
+    font-size: 21px;
+    color: var(--gold-light);
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  section h3 {
+    font-size: 16px;
+    color: #fff;
+    margin: 20px 0 10px;
+  }
+  p { margin-bottom: 10px; }
+  ol, ul { margin: 10px 0 14px 24px; }
+  li { margin-bottom: 6px; }
+  code {
+    background: var(--code-bg);
+    color: #fbbf24;
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', Consolas, monospace;
+    font-size: 13px;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    margin: 12px 0 18px;
+    font-family: 'JetBrains Mono', Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #e2e8f0;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+    font-size: 14px;
+  }
+  th, td {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    text-align: left;
+  }
+  th { background: rgba(245,158,11,.12); color: var(--gold-light); }
+  td { background: rgba(0,0,0,.15); }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-left: 6px;
+  }
+  .b-red { background: rgba(239,68,68,.2); color: #fca5a5; }
+  .b-green { background: rgba(16,185,129,.2); color: #6ee7b7; }
+  .b-gold { background: rgba(245,158,11,.2); color: #fde68a; }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+  a { color: #60a5fa; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1>Hướng Dẫn Triển Khai Locket Gold NoDNS Trên AWS VPS</h1>
+  <p>Tài liệu đầy đủ: Tạo tài khoản AWS → Tạo VPS → IP công khai → SSH → Upload code → Cài môi trường → Chạy server → Cài DNS/CA lên iPhone.</p>
+  <p style="margin-top:10px; font-size:13px;">📌 Mọi thông tin cá nhân (IP, domain, email, mật khẩu) đã được ẩn bằng placeholder như <code>YOUR_IP</code>, <code>YOUR_DOMAIN</code>, <code>YOUR_EMAIL</code>...</p>
+</header>
+
+<div class="warn">
+  <b>⚠️ Cảnh báo bảo mật:</b> Tài liệu này dùng cho mục đích cá nhân/học tập. Không chia sẻ file <code>ca.key</code>, <code>users_db.json</code>, <code>kira_tokens.json</code> cho bất kỳ ai. Không commit các file này lên Git public.
+</div>
+
+<!-- ================= PHẦN 1 ================= -->
+<section>
+  <h2>Phần 1 — Tạo tài khoản AWS</h2>
+  <ol>
+    <li>Mở <a href="https://aws.amazon.com/" target="_blank">https://aws.amazon.com/</a> → bấm <b>Create an AWS Account</b>.</li>
+    <li>Nhập <code>YOUR_EMAIL</code>, mật khẩu mạnh, đặt tên tài khoản (ví dụ: <code>your-account</code>).</li>
+    <li>Chọn loại tài khoản <b>Personal</b> → điền thông tin cá nhân (có thể dùng thông tin thật để tránh bị khóa).</li>
+    <li>Nhập thẻ thanh toán (Visa/Mastercard) — AWS sẽ trừ tạm <b>$1</b> để xác minh, sau đó hoàn lại.</li>
+    <li>Xác minh số điện thoại qua SMS/Call.</li>
+    <li>Chọn gói <b>Basic Support (Free)</b>.</li>
+    <li>Đăng nhập vào <b>AWS Console</b>: <a href="https://console.aws.amazon.com/" target="_blank">https://console.aws.amazon.com/</a></li>
+  </ol>
+  <div class="note">
+    💡 <b>Mẹo:</b> Vào <b>AWS Budgets</b> → tạo cảnh báo chi phí $10 để tránh bị trừ tiền ngoài ý muốn.
+  </div>
+</section>
+
+<!-- ================= PHẦN 2 ================= -->
+<section>
+  <h2>Phần 2 — Tạo VPS (EC2 Instance)</h2>
+  <ol>
+    <li>Trong AWS Console → tìm <b>EC2</b> → bấm <b>Launch Instance</b>.</li>
+    <li><b>Name</b>: <code>locket-server</code> (hoặc tên tùy ý).</li>
+    <li><b>AMI</b>: chọn <b>Ubuntu Server 24.04 LTS</b> hoặc <b>Ubuntu Server 22.04 LTS</b>.</li>
+    <li><b>Instance type</b>: chọn <code>t3.small</code> (2 vCPU, 2GB RAM) hoặc <code>t3.micro</code> (nếu muốn tiết kiệm credit).</li>
+    <li><b>Key pair</b>: bấm <b>Create new key pair</b> → đặt tên <code>locket-key</code> → chọn <b>RSA</b> → <b>.pem</b> → bấm <b>Create</b>. File <code>locket-key.pem</code> sẽ được tải về máy — <b>giữ file này cẩn thận</b>, không thể tải lại.</li>
+    <li><b>Network settings</b> → <b>Edit</b> → cấu hình Security Group:
+      <table>
+        <tr><th>Type</th><th>Protocol</th><th>Port</th><th>Source</th><th>Mục đích</th></tr>
+        <tr><td>SSH</td><td>TCP</td><td>22</td><td>My IP</td><td>Đăng nhập VPS</td></tr>
+        <tr><td>HTTP</td><td>TCP</td><td>80</td><td>Anywhere (0.0.0.0/0)</td><td>Certbot / Let's Encrypt</td></tr>
+        <tr><td>HTTPS</td><td>TCP</td><td>443</td><td>Anywhere (0.0.0.0/0)</td><td>DoH + MITM Server</td></tr>
+        <tr><td>Custom TCP</td><td>TCP</td><td>8080</td><td>My IP</td><td>Admin Studio</td></tr>
+      </table>
+    </li>
+    <li><b>Storage</b>: 8 GiB gp3 (mặc định, đủ dùng). Có thể tăng lên 16 GiB nếu cần.</li>
+    <li>Bấm <b>Launch Instance</b> → đợi vài giây → instance chuyển sang trạng thái <b>Running</b>.</li>
+    <li>Ghi lại <b>Public IPv4 address</b> (gọi là <code>YOUR_IP</code>) — đây là IP công khai của VPS.</li>
+  </ol>
+</section>
+
+<!-- ================= PHẦN 3 ================= -->
+<section>
+  <h2>Phần 3 — Kết nối SSH vào VPS</h2>
+  <h3>Windows (dùng PowerShell hoặc CMD)</h3>
+  <pre><code>cd %USERPROFILE%\Downloads
+ssh -i locket-key.pem ubuntu@YOUR_IP</code></pre>
+  <h3>macOS / Linux</h3>
+  <pre><code>cd ~/Downloads
+chmod 400 locket-key.pem
+ssh -i locket-key.pem ubuntu@YOUR_IP</code></pre>
+  <div class="note">
+    💡 Nếu gặp lỗi <code>Permission denied (publickey)</code>, kiểm tra:
+    <ul>
+      <li>Đã chạy <code>chmod 400 locket-key.pem</code> chưa.</li>
+      <li>User phải là <code>ubuntu</code> (với Ubuntu AMI).</li>
+      <li>Đứng đúng thư mục chứa file <code>.pem</code>.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= PHẦN 4 ================= -->
+<section>
+  <h2>Phần 4 — Cài đặt môi trường trên VPS</h2>
+  <p>Chạy tuần tự các lệnh sau trên VPS (đang SSH):</p>
+  <pre><code>sudo apt update && sudo apt upgrade -y
+
+sudo apt install -y python3 python3-pip python3-venv python3-dev \
+  nginx certbot python3-certbot-nginx unbound curl wget zip unzip \
+  libgl1 libglib2.0-0 build-essential</code></pre>
+</section>
+
+<!-- ================= PHẦN 5 ================= -->
+<section>
+  <h2>Phần 5 — Upload code dự án lên VPS</h2>
+  <h3>Cách A — Nén & SCP (khuyến nghị)</h3>
+  <p><b>Trên máy tính cá nhân</b> (không phải SSH), chạy:</p>
+  <pre><code>cd ~/Documents
+zip -r locket_backup.zip LOCKET-GOLD-PTB-FULL \
+  -x "*/venv/*" -x "*/__pycache__/*" -x "*.pyc" -x "*/.git/*"
+
+scp -i ~/Downloads/locket-key.pem locket_backup.zip ubuntu@YOUR_IP:/home/ubuntu/</code></pre>
+
+  <h3>Cách B — Git (khuyến nghị cho đồng bộ lâu dài)</h3>
+  <p>Trên máy tính:</p>
+  <pre><code>cd ~/Documents/LOCKET-GOLD-PTB-FULL
+git init
+git add .
+git commit -m "init: baseline"
+git remote add origin https://github.com/YOUR_USER/YOUR_REPO.git
+git push -u origin main</code></pre>
+  <p>Trên VPS:</p>
+  <pre><code>cd ~
+git clone https://github.com/YOUR_USER/YOUR_REPO.git LOCKET-GOLD-PTB-FULL</code></pre>
+
+  <h3>Giải nén & cài thư viện (VPS)</h3>
+  <pre><code>cd ~
+unzip locket_backup.zip
+cd LOCKET-GOLD-PTB-FULL
+python3 -m venv venv
+source venv/bin/activate
+pip install --upgrade pip
+pip install --no-cache-dir -r requirements.txt</code></pre>
+  <div class="ok">
+    ✅ <b>Kiểm tra:</b> <code>python3 -c "import PIL, cv2, numpy, fastapi, uvicorn; print('OK')"</code> — nếu ra <code>OK</code> là thành công.
+  </div>
+</section>
+
+<!-- ================= PHẦN 6 ================= -->
+<section>
+  <h2>Phần 6 — Thay thế IP trong code (nếu cần)</h2>
+  <p>Nếu code cũ hard-code IP cũ, tìm và thay bằng IP mới:</p>
+  <pre><code>cd ~/LOCKET-GOLD-PTB-FULL
+grep -n "OLD_IP" sever.py
+
+# Thay toàn bộ OLD_IP -> YOUR_IP
+sed -i 's/OLD_IP/YOUR_IP/g' sever.py
+
+# Kiểm tra
+grep -n "YOUR_IP" sever.py</code></pre>
+  <div class="note">
+    💡 Thông thường chỉ cần sửa 2 biến môi trường <code>SERVER_HOST</code> và <code>DOH_TARGET_IP</code> trong <code>sever.py</code> (hoặc trong file service systemd). Không cần sửa rải rác.
+  </div>
+</section>
+
+<!-- ================= PHẦN 7 ================= -->
+<section>
+  <h2>Phần 7 — Tạo chứng chỉ CA & Server (nếu cần)</h2>
+  <p>Nếu dự án chưa có sẵn <code>certs/ca.crt</code>, <code>certs/ca.key</code>, <code>certs/server.crt</code>, <code>certs/server.key</code> — tạo mới bằng lệnh:</p>
+  <pre><code>cd ~/LOCKET-GOLD-PTB-FULL/certs
+
+# Backup cert cũ (nếu có)
+mkdir -p backup_$(date +%Y%m%d_%H%M%S)
+cp ca.crt ca.key server.crt server.key backup_$(date +%Y%m%d_%H%M%S)/ 2>/dev/null
+
+# Tạo Root CA mới
+openssl genrsa -out ca.key 2048
+openssl req -x509 -new -nodes -key ca.key -sha256 -days 3650 -out ca.crt \
+  -subj "/C=VN/ST=HCM/L=HCM/O=YOUR_ORG/OU=Security/CN=YOUR_CA_NAME/emailAddress=YOUR_EMAIL"
+
+# Tạo Server Cert
+openssl genrsa -out server.key 2048
+openssl req -new -key server.key -out server.csr \
+  -subj "/C=VN/ST=HCM/L=HCM/O=YOUR_ORG/OU=Server/CN=YOUR_IP"
+
+cat > san.cnf << EOF
+subjectAltName = IP:YOUR_IP, DNS:YOUR_DOMAIN
+EOF
+
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -out server.crt -days 3650 -sha256 -extfile san.cnf
+
+rm -f server.csr san.cnf ca.srl
+
+# Kiểm tra
+openssl verify -CAfile ca.crt server.crt</code></pre>
+  <div class="ok">
+    ✅ Nếu <code>openssl verify</code> trả về <code>server.crt: OK</code> là chứng chỉ hợp lệ.
+  </div>
+</section>
+
+<!-- ================= PHẦN 8 ================= -->
+<section>
+  <h2>Phần 8 — Tạo systemd service để chạy ngầm</h2>
+  <pre><code>sudo nano /etc/systemd/system/locket.service</code></pre>
+  <p>Dán nội dung:</p>
+  <pre><code>[Unit]
+Description=Locket Gold Server
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/ubuntu/LOCKET-GOLD-PTB-FULL
+Environment="PATH=/home/ubuntu/LOCKET-GOLD-PTB-FULL/venv/bin"
+Environment="SERVER_HOST=YOUR_IP"
+Environment="DOH_TARGET_IP=YOUR_IP"
+Environment="ADMIN_PASSWORD=YOUR_ADMIN_PASSWORD"
+ExecStart=/home/ubuntu/LOCKET-GOLD-PTB-FULL/venv/bin/python3 sever.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+  <p>Lưu (<code>Ctrl+O</code> → <code>Enter</code> → <code>Ctrl+X</code>) rồi chạy:</p>
+  <pre><code>sudo systemctl daemon-reload
+sudo systemctl enable locket
+sudo systemctl start locket
+sudo systemctl status locket</code></pre>
+  <div class="ok">
+    ✅ Phải thấy <code>Active: active (running)</code>.
+  </div>
+  <p>Kiểm tra log:</p>
+  <pre><code>sudo journalctl -u locket -n 20 --no-pager</code></pre>
+  <p>Phải thấy 3 dòng:</p>
+  <pre><code>✅ Đã tìm thấy chứng chỉ SSL và Root CA.
+INFO: Uvicorn running on https://0.0.0.0:443
+INFO: Uvicorn running on http://0.0.0.0:8080</code></pre>
+</section>
+
+<!-- ================= PHẦN 9 ================= -->
+<section>
+  <h2>Phần 9 — Cấu hình DNS (DoH) trên VPS (nếu cần)</h2>
+  <p>Nếu bạn muốn dự án tự chạy DoH nội bộ (không dùng server Locket), cài <b>Unbound</b> + <b>doh-proxy</b>:</p>
+  <pre><code>sudo nano /etc/unbound/unbound.conf.d/local.conf</code></pre>
+  <p>Dán:</p>
+  <pre><code>server:
+    interface: 127.0.0.1
+    port: 53
+    do-ip4: yes
+    do-ip6: no
+    do-udp: yes
+    do-tcp: yes
+    access-control: 127.0.0.0/8 allow</code></pre>
+  <pre><code>sudo systemctl enable unbound
+sudo systemctl restart unbound
+dig @127.0.0.1 google.com +short</code></pre>
+  <p>Nếu trả về IP → Unbound hoạt động tốt.</p>
+  <div class="note">
+    💡 Nếu bạn dùng server Locket (FastAPI) thì nó đã tự xử lý DoH, không cần cài Unbound + doh-proxy riêng.
+  </div>
+</section>
+
+<!-- ================= PHẦN 10 ================= -->
+<section>
+  <h2>Phần 10 — Tải file CA về máy tính & cài lên iPhone</h2>
+  <h3>10.1. Tải file CA từ VPS về máy</h3>
+  <pre><code># Trên máy tính của bạn (không phải SSH)
+cd ~/Downloads
+scp -i ~/Downloads/locket-key.pem ubuntu@YOUR_IP:/home/ubuntu/LOCKET-GOLD-PTB-FULL/certs/ca.crt ./ca.crt</code></pre>
+
+  <h3>10.2. Gửi file sang iPhone</h3>
+  <p>Dùng AirDrop, Zalo, Telegram, Email… gửi file <code>ca.crt</code> sang iPhone.</p>
+
+  <h3>10.3. Cài đặt CA</h3>
+  <ol>
+    <li>Mở file <code>ca.crt</code> trên iPhone → bấm <b>Cho phép</b> → <b>Đóng</b>.</li>
+    <li><b>Cài đặt</b> → <b>Cài đặt chung</b> → <b>VPN & Quản lý thiết bị</b> → chọn profile vừa cài → <b>Cài đặt</b> → nhập mật khẩu.</li>
+    <li><b>Cài đặt</b> → <b>Cài đặt chung</b> → <b>Giới thiệu</b> → <b>Cài đặt tin cậy chứng chỉ</b> → <b>bật công tắc</b> cho CA vừa cài.</li>
+  </ol>
+
+  <h3>10.4. Tải file DNS (.mobileconfig) từ Admin</h3>
+  <ol>
+    <li>Mở trình duyệt: <code>http://YOUR_IP:8080/admin</code></li>
+    <li>Đăng nhập bằng mật khẩu Admin (đã cấu hình trong <code>sever.py</code> hoặc <code>locket.service</code>).</li>
+    <li>Tab <b>Quản Lý Khách Hàng</b> → tìm tài khoản đã nâng cấp Gold → bấm nút <b>DNS</b> để tải file <code>.mobileconfig</code>.</li>
+    <li>Gửi file sang iPhone → mở → <b>Cho phép</b> → cài đặt profile.</li>
+    <li>Vào <b>Cài đặt</b> → <b>Cài đặt chung</b> → <b>VPN, DNS & Quản lý thiết bị</b> → <b>DNS</b> → chọn profile vừa cài.</li>
+  </ol>
+  <div class="ok">
+    ✅ Sau khi cài đủ CA + DNS, mở app Locket → filter AI, photobooth, khung VIP sẽ hoạt động.
+  </div>
+</section>
+
+<!-- ================= PHẦN 11 ================= -->
+<section>
+  <h2>Phần 11 — Nâng cấp Gold & Cộng lượt AI</h2>
+  <ol>
+    <li>Vào <code>http://YOUR_IP:8080/admin</code></li>
+    <li>Tab <b>Nâng Cấp Gold Mới</b> → nhập link Locket hoặc username → chọn gói (Vĩnh viễn / 1 năm / 1 tháng) → bấm <b>KÍCH HOẠT</b>.</li>
+    <li>Để cộng lượt AI: tab <b>Cộng Lượt Filter AI</b> → nhập username → số lượt → bấm <b>NẠP LƯỢT</b>.</li>
+    <li>Tải file DNS riêng cho khách ở tab <b>Quản Lý Khách Hàng</b> → nút <b>DNS</b>.</li>
+  </ol>
+</section>
+
+<!-- ================= PHẦN 12 ================= -->
+<section>
+  <h2>Phần 12 — Sao lưu & đồng bộ code (Git)</h2>
+  <h3>12.1. Sao lưu code</h3>
+  <pre><code>cd ~
+zip -r locket_backup_$(date +%Y%m%d).zip LOCKET-GOLD-PTB-FULL \
+  -x "*/venv/*" -x "*/__pycache__/*" -x "*.pyc" -x "*/.git/*"
+
+# Tải về máy tính
+scp -i ~/Downloads/locket-key.pem ubuntu@YOUR_IP:/home/ubuntu/locket_backup_*.zip ./
+</code></pre>
+
+  <h3>12.2. Đồng bộ 2 chiều qua Git</h3>
+  <p>Tạo file <code>.gitignore</code> trong thư mục dự án:</p>
+  <pre><code>venv/
+__pycache__/
+*.pyc
+certs/*.key
+certs/*.srl
+locket_sessions.json
+kira_tokens.json
+users_db.json
+ctv_db.json
+.env
+*.log
+</code></pre>
+  <p>Trên máy tính:</p>
+  <pre><code>cd ~/Documents/LOCKET-GOLD-PTB-FULL
+git init
+git add .
+git commit -m "init: baseline"
+git remote add origin https://github.com/YOUR_USER/YOUR_REPO.git
+git push -u origin main</code></pre>
+  <p>Trên VPS:</p>
+  <pre><code>cd ~
+git clone https://github.com/YOUR_USER/YOUR_REPO.git LOCKET-GOLD-PTB-FULL-git</code></pre>
+  <p>Sau đó mỗi lần sửa code:</p>
+  <pre><code># Trên máy tính
+git add .
+git commit -m "update"
+git push
+
+# Trên VPS
+cd ~/LOCKET-GOLD-PTB-FULL-git
+git pull
+sudo systemctl restart locket</code></pre>
+</section>
+
+<!-- ================= PHẦN 13 ================= -->
+<section>
+  <h2>Phần 13 — Xử lý sự cố thường gặp</h2>
+  <table>
+    <tr><th>Lỗi</th><th>Nguyên nhân</th><th>Cách sửa</th></tr>
+    <tr>
+      <td><code>Permission denied (publickey)</code></td>
+      <td>File .pem sai quyền hoặc sai user</td>
+      <td><code>chmod 400 key.pem</code>, dùng user <code>ubuntu</code></td>
+    </tr>
+    <tr>
+      <td><code>Permission denied (port 443)</code></td>
+      <td>Chạy server không có quyền root</td>
+      <td>Dùng <code>sudo</code> hoặc systemd service <code>User=root</code></td>
+    </tr>
+    <tr>
+      <td><code>Invalid HTTP request received</code></td>
+      <td>iPhone gửi HTTPS trực tiếp vào server Python</td>
+      <td>Dùng Nginx làm reverse proxy (Phần 14)</td>
+    </tr>
+    <tr>
+      <td>App Locket báo lỗi SSL</td>
+      <td>CA chưa được Trust trên iPhone</td>
+      <td>Bật Trust trong <b>Cài đặt tin cậy chứng chỉ</b></td>
+    </tr>
+    <tr>
+      <td>Disk đầy</td>
+      <td>Log, cache, ảnh filter phình to</td>
+      <td><code>sudo journalctl --vacuum-time=3d</code>, xóa cache pip</td>
+    </tr>
+    <tr>
+      <td>Hết credit AWS</td>
+      <td>Free Plan 6 tháng hết hạn</td>
+      <td>Nâng cấp Paid Plan hoặc chuyển sang VPS khác (Vultr/Contabo)</td>
+    </tr>
+  </table>
+</section>
+
+<!-- ================= PHẦN 14 ================= -->
+<section>
+  <h2>Phần 14 — (Tùy chọn) Dùng Nginx làm Reverse Proxy</h2>
+  <p>Nếu gặp lỗi <code>Invalid HTTP request</code>, cấu hình Nginx đứng trước server Python:</p>
+  <pre><code>sudo nano /etc/nginx/sites-available/locket-proxy</code></pre>
+  <p>Dán:</p>
+  <pre><code>server {
+    listen 443 ssl;
+    server_name YOUR_IP YOUR_DOMAIN;
+
+    ssl_certificate /home/ubuntu/LOCKET-GOLD-PTB-FULL/certs/server.crt;
+    ssl_certificate_key /home/ubuntu/LOCKET-GOLD-PTB-FULL/certs/server.key;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}</code></pre>
+  <pre><code>sudo ln -s /etc/nginx/sites-available/locket-proxy /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl restart nginx</code></pre>
+  <p>Sau đó sửa <code>locket.service</code> để chỉ chạy cổng 8080 (HTTP):</p>
+  <pre><code>ExecStart=/home/ubuntu/LOCKET-GOLD-PTB-FULL/venv/bin/python3 sever.py --port 8080</code></pre>
+</section>
+
+<!-- ================= PHẦN 15 ================= -->
+<section>
+  <h2>Phần 15 — Checklist hoàn chỉnh</h2>
+  <table>
+    <tr><th>#</th><th>Việc cần làm</th><th>Trạng thái</th></tr>
+    <tr><td>1</td><td>Tạo tài khoản AWS, thẻ thanh toán</td><td>⬜</td></tr>
+    <tr><td>2</td><td>Tạo EC2 instance Ubuntu 24.04, mở cổng 22/80/443/8080</td><td>⬜</td></tr>
+    <tr><td>3</td><td>SSH vào VPS bằng file .pem</td><td>⬜</td></tr>
+    <tr><td>4</td><td>Cài Python, Nginx, Unbound, Certbot</td><td>⬜</td></tr>
+    <tr><td>5</td><td>Upload code, giải nén, tạo venv</td><td>⬜</td></tr>
+    <tr><td>6</td><td>Cài requirements.txt</td><td>⬜</td></tr>
+    <tr><td>7</td><td>Tạo chứng chỉ CA + server.crt</td><td>⬜</td></tr>
+    <tr><td>8</td><td>Tạo systemd service locket</td><td>⬜</td></tr>
+    <tr><td>9</td><td>Kiểm tra log Uvicorn 443 + 8080</td><td>⬜</td></tr>
+    <tr><td>10</td><td>Tải CA về máy, gửi iPhone, bật Trust</td><td>⬜</td></tr>
+    <tr><td>11</td><td>Tải file .mobileconfig từ Admin, cài iPhone</td><td>⬜</td></tr>
+    <tr><td>12</td><td>Mở app Locket, test filter AI</td><td>⬜</td></tr>
+    <tr><td>13</td><td>Backup code (zip + scp)</td><td>⬜</td></tr>
+    <tr><td>14</td><td>Đồng bộ Git (nếu cần)</td><td>⬜</td></tr>
+  </table>
+</section>
+
+<footer>
+  <p>📘 Tài liệu được tạo tự động — thay thế toàn bộ placeholder <code>YOUR_*</code> bằng thông tin thực của bạn trước khi sử dụng.</p>
+  <p>💾 Lưu file này dưới dạng <code>HUONG_DAN_TRIEN_KHAI.html</code> và mở bằng Chrome/Firefox/Safari.</p>
+</footer>
+
+</div>
+</body>
+</html>
